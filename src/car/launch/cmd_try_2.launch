@@ -25,7 +25,8 @@
 
     <!-- 將 30Hz 的 camera_info 降頻至 5Hz 以配合 yolo_try.py 的處理速度 -->
     <node pkg="topic_tools" type="throttle" name="camera_info_throttler" 
-          args="messages /camera/color/camera_info 5.0 /camera/color/camera_info_throttled" />
+        args="messages /camera/color/camera_info 5.0 /camera/color/camera_info_throttled" 
+        output="screen" />
 
     <!-- URDF  -->
     <include file="$(find car)/launch/urdf.launch"/>
@@ -35,15 +36,18 @@
         <arg name="joy_dev" value="$(arg joy_dev)"/>
     </include>
 
-    <node 
+
+    <!-- YOLO -->
+    <node
         pkg="car"
         type="yolo_try.py"
         name="yolo_try">
-        <param name="models" value="/ros_ws/src/car/models/yolo26n-seg_ncnn_model"/>
+        <param name="model" value="/ros_ws/src/car/models/yolo26n_ncnn_model"/>
     </node>
-   <!-- rtabmap_lidar 
 
-      <include file="$(find car)/launch/rtabmap_try.launch"/>
-    -->
+    <include file="$(find car)/launch/rtabmap_try.launch"/>
+
+
+
 
 </launch>

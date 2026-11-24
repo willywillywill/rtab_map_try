@@ -11,7 +11,6 @@ def clamp(value, minimum, maximum):
     return max(minimum, min(maximum, value))
 
 class joy2ackermann:
-    
     def __init__(self):
         self.linear_axis = rospy.get_param("~linear_axis", 1)
         self.angular_axis = rospy.get_param("~angular_axis", 2)

@@ -60,6 +60,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     ros-noetic-ros-controllers \
     ros-noetic-ackermann-msgs \
     ros-noetic-foxglove-bridge \
+    sudo apt-get install ros-noetic-topic-tools\
     && rm -rf /var/lib/apt/lists/*
 
 

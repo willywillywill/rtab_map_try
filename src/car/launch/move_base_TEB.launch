@@ -1,4 +1,4 @@
-<launch>
+  <launch>
     <arg name="cmd_vel_topic" default="/cmd_vel"/>
     <arg name="odom_topic" default="/odom"/>
     <!-- rtabmap_slam publishes its 2-D occupancy grid on this private topic. -->

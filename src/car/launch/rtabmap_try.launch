@@ -118,10 +118,10 @@
 
        <!-- 優先使用已對齊彩色影像的深度影像 -->
        <remap from="depth/image"
-              to="/camera/depth/image_filtered"/>
+              to="/camera/depth/image_raw"/>
 
        <remap from="rgb/camera_info"
-              to="/camera/color/camera_info"/>
+              to="/camera/color/camera_info_throttled"/>
 
        <remap from="scan" to="/scan"/>
        <remap from="odom" to="/odom"/>

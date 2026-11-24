@@ -34,7 +34,7 @@ from cv_bridge import CvBridge, CvBridgeError
 
 class YoloSegNode:
     def __init__(self):
-        rospy.init_node("yolo_seg_node", anonymous=False)
+        rospy.init_node("yolo_node", anonymous=False)
         
         self.conf_threshold = rospy.get_param("~conf_threshold", 0.5)
         self.processing = False
@@ -43,24 +43,16 @@ class YoloSegNode:
             "~inference_every_n_frames",
             1
         )
-        self.scale_factor = rospy.get_param("~scale_factor", 1.0)
-        self.jpeg_quality = rospy.get_param("~jpeg_quality", 80)
-
         # RGB
         self.image_topic = rospy.get_param(
             "~image_topic",
             "/camera/color/image_raw"
         )
-        # Depth
-        self.depth_topic = rospy.get_param(
-            "~depth_topic",
-            "/camera/depth/image_raw"
-        )
 
         # YOLO model
         self.model_path = rospy.get_param(
             "~model",
-            "/ros_ws/src/car/models/yolo26n-seg_ncnn_model"
+            "/ros_ws/src/car/models/yolo26n_ncnn_model"
         )
 
         self.model = YOLO(self.model_path)
@@ -71,20 +63,13 @@ class YoloSegNode:
             Image,
             queue_size=1
             )
-        self.filtered_depth_pub = rospy.Publisher(
-                "/camera/depth/image_filtered", 
-                Image, 
-                queue_size=1
-            )
-        # 膨脹 Kernel (新增：避免動態物體邊緣洩漏)
-        self.dilate_kernel = np.ones((9, 9), np.uint8)
+
 
         # 修改：使用 message_filters 同步訂閱 RGB 與 Depth
         self.rgb_sub = message_filters.Subscriber(self.image_topic, Image)
-        self.depth_sub = message_filters.Subscriber(self.depth_topic, Image)
         
         self.sync = message_filters.ApproximateTimeSynchronizer(
-            [self.rgb_sub, self.depth_sub], 
+            [self.rgb_sub], 
             queue_size=5, 
             slop=0.05
         )
@@ -147,7 +132,7 @@ class YoloSegNode:
         return ros_msg
 
     @torch.no_grad()
-    def image_callback(self, rgb_msg, depth_msg):
+    def image_callback(self, rgb_msg):
         if self.processing:
             return
 
@@ -160,7 +145,6 @@ class YoloSegNode:
         try:
             # 1. 轉為 OpenCV 格式
             cv_image = self.bridge.imgmsg_to_cv2(rgb_msg, "bgr8")
-            cv_depth = self.bridge.imgmsg_to_cv2(depth_msg, desired_encoding="passthrough")
 
             h, w = cv_image.shape[:2]
 
@@ -174,32 +158,47 @@ class YoloSegNode:
             combined_mask = np.zeros((h, w), dtype=np.uint8)
 
             # 3. 處理分割遮罩 (Segmentation Mask)
-            if results.masks is not None and results.boxes is not None:
-                masks = results.masks.data.cpu().numpy()
+            if results.boxes is not None:
+                boxes = results.boxes.xyxy.cpu().numpy()
                 classes = results.boxes.cls.cpu().numpy()
+                confidences = results.boxes.conf.cpu().numpy()
+
                 names = self.model.names
 
-                for mask, cls_id in zip(masks, classes):
+                for box, cls_id, confidence in zip(
+                    boxes,
+                    classes,
+                    confidences
+                ):
+
                     class_name = names.get(int(cls_id), "")
+
+                    # 只處理動態物件
                     if class_name not in self.dynamic_classes:
                         continue
 
-                    # 將 Mask 縮放到原圖尺寸
-                    mask_resized = cv2.resize(mask, (w, h), interpolation=cv2.INTER_NEAREST)
-                    combined_mask[mask_resized > 0.5] = 255
+                    # YOLO BOX
+                    x1, y1, x2, y2 = box.astype(int)
 
-            # 4. 遮罩膨脹處理
-            if np.any(combined_mask > 0):
-                combined_mask = cv2.dilate(combined_mask, self.dilate_kernel, iterations=1)
+                    # 確保座標不超出影像
+                    x1 = max(0, min(x1, w - 1))
+                    y1 = max(0, min(y1, h - 1))
+                    x2 = max(0, min(x2, w - 1))
+                    y2 = max(0, min(y2, h - 1))
 
+                    # ====================================================
+                    # 整個 Bounding Box 填滿
+                    # ====================================================
+
+                    combined_mask[y1:y2, x1:x2] = 255
+
+            
             dynamic_area = combined_mask > 0
 
             # 5. 過濾動態區域 (塗黑)
             filtered_rgb = cv_image.copy()
-            filtered_depth = cv_depth.copy()
 
             filtered_rgb[dynamic_area] = 0
-            filtered_depth[dynamic_area] = 0
 
             # 6. 發布 RGB 圖像 (未壓縮 Image 格式)
             filtered_rgb = np.ascontiguousarray(filtered_rgb, dtype=np.uint8)
@@ -214,10 +213,6 @@ class YoloSegNode:
             out_rgb_msg.header = rgb_msg.header
             self.filtered_rgb_pub.publish(out_rgb_msg)
 
-            # 7. 發布 Depth 圖像
-            out_depth_msg = self.bridge.cv2_to_imgmsg(filtered_depth, encoding=depth_msg.encoding)
-            out_depth_msg.header = depth_msg.header
-            self.filtered_depth_pub.publish(out_depth_msg)
 
         except Exception as e:
             rospy.logerr("YOLO Segmentation Error: %s", str(e))
