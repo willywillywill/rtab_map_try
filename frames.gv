@@ -1,0 +1,21 @@
+digraph G {
+"base_link" -> "imu_link"[label="Broadcaster: /robot_state_publisher\nAverage rate: 10000.000 Hz\nMost recent transform: 0.000 ( 1796761185.538 sec old)\nBuffer length: 0.000 sec\n"];
+"odom" -> "base_link"[label="Broadcaster: /rosmaster_driver\nAverage rate: 10000.000 Hz\nMost recent transform: 0.000 ( 1796761185.538 sec old)\nBuffer length: 0.000 sec\n"];
+"camera_depth_frame" -> "camera_depth_optical_frame"[label="Broadcaster: /camera/camera\nAverage rate: 10000.000 Hz\nMost recent transform: 0.000 ( 1796761185.538 sec old)\nBuffer length: 0.000 sec\n"];
+"base_link" -> "camera_link"[label="Broadcaster: /robot_state_publisher\nAverage rate: 10000.000 Hz\nMost recent transform: 0.000 ( 1796761185.538 sec old)\nBuffer length: 0.000 sec\n"];
+"base_link" -> "laser_link"[label="Broadcaster: /robot_state_publisher\nAverage rate: 10000.000 Hz\nMost recent transform: 0.000 ( 1796761185.538 sec old)\nBuffer length: 0.000 sec\n"];
+"map" -> "odom"[label="Broadcaster: /rtabmap\nAverage rate: 20.203 Hz\nMost recent transform: 1796761185.610 ( -0.071 sec old)\nBuffer length: 4.950 sec\n"];
+"camera_color_frame" -> "camera_color_optical_frame"[label="Broadcaster: /camera/camera\nAverage rate: 10.166 Hz\nMost recent transform: 1796761185.508 ( 0.030 sec old)\nBuffer length: 4.918 sec\n"];
+"camera_link" -> "camera_color_frame"[label="Broadcaster: /camera/camera\nAverage rate: 10.166 Hz\nMost recent transform: 1796761185.508 ( 0.030 sec old)\nBuffer length: 4.918 sec\n"];
+"camera_link" -> "camera_depth_frame"[label="Broadcaster: /camera/camera\nAverage rate: 10.166 Hz\nMost recent transform: 1796761185.508 ( 0.030 sec old)\nBuffer length: 4.918 sec\n"];
+"camera_ir_frame" -> "camera_ir_optical_frame"[label="Broadcaster: /camera/camera\nAverage rate: 10.166 Hz\nMost recent transform: 1796761185.508 ( 0.030 sec old)\nBuffer length: 4.918 sec\n"];
+"camera_link" -> "camera_ir_frame"[label="Broadcaster: /camera/camera\nAverage rate: 10.166 Hz\nMost recent transform: 1796761185.508 ( 0.030 sec old)\nBuffer length: 4.918 sec\n"];
+edge [style=invis];
+ subgraph cluster_legend { style=bold; color=black; label ="view_frames Result";
+"Recorded at time: 1796761185.538"[ shape=plaintext ] ;
+ }->"base_footprint";
+edge [style=invis];
+ subgraph cluster_legend { style=bold; color=black; label ="view_frames Result";
+"Recorded at time: 1796761185.538"[ shape=plaintext ] ;
+ }->"map";
+}

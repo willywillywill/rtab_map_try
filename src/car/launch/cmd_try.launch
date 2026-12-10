@@ -13,7 +13,6 @@
             <param name="angle_compensate"    type="bool"   value="true"/>
       </node>
 
-
       <!-- camera -->
       <include file="$(find astra_camera)/launch/astra_pro.launch">
             <arg name="camera_name" value="camera"/>

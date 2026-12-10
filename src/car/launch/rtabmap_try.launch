@@ -30,15 +30,15 @@
               ========================= -->
        <param name="subscribe_rgb" type="bool" value="true"/>
        <param name="subscribe_depth" type="bool" value="true"/>
-       <param name="subscribe_scan" type="bool" value="true"/>
+       <param name="subscribe_scan" type="bool" value="false"/>
        <param name="subscribe_odom_info" type="bool" value="false"/>
 
        <!-- =========================
               Topic 同步
               ========================= -->
        <param name="approx_sync" type="bool" value="true"/>
-       <param name="sync_queue_size" type="int" value="100"/>
-       <param name="topic_queue_size" type="int" value="100"/>
+       <param name="sync_queue_size" type="int" value="10"/>
+       <param name="topic_queue_size" type="int" value="10"/>
 
        <!-- =========================
               平面機器人
@@ -46,8 +46,8 @@
        <param name="Reg/Force3DoF" type="bool" value="true"/>
 
        <!-- 每移動 15 cm 或旋轉約 8.6 度才新增節點 -->
-       <param name="RGBD/LinearUpdate" type="double" value="0.15"/>
-       <param name="RGBD/AngularUpdate" type="double" value="0.15"/>
+       <param name="RGBD/LinearUpdate" type="double" value="0.10"/>
+       <param name="RGBD/AngularUpdate" type="double" value="0.10"/>
 
        <!-- 降低運算量 -->
        <param name="Rtabmap/DetectionRate" type="double" value="2.0"/>
@@ -90,12 +90,13 @@
               1：使用深度影像建圖
               2：兩者一起使用 -->
        <param name="Grid/Sensor" type="int" value="2"/>
-
-       <param name="Grid/3D" type="bool" value="false"/>
-       <param name="Grid/CellSize" type="double" value="0.05"/>
+       <!-- 深度影像取樣間隔 -->
+       <param name="Grid/DepthDecimation" type="string" value="1"/>
+       <param name="Grid/3D" type="bool" value="true"/>
+       <param name="Grid/CellSize" type="double" value="0.02"/>
        <param name="Grid/RangeMin" type="double" value="0.25"/>
-       <param name="Grid/RangeMax" type="double" value="6.0"/>
-
+       <param name="Grid/RangeMax" type="double" value="4.0"/>
+       <param name="Grid/MinClusterSize" type="string" value="20"/>
        <!-- 過濾孤立雜訊 -->
        <param name="Grid/NoiseFilteringRadius"
               type="double"
@@ -118,10 +119,10 @@
 
        <!-- 優先使用已對齊彩色影像的深度影像 -->
        <remap from="depth/image"
-              to="/camera/depth/image_raw"/>
+              to="/camera/depth/image_filtered"/>
 
        <remap from="rgb/camera_info"
-              to="/camera/color/camera_info_throttled"/>
+              to="/camera/color/camera_info"/>
 
        <remap from="scan" to="/scan"/>
        <remap from="odom" to="/odom"/>

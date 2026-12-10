@@ -49,7 +49,7 @@ class joy2ackermann:
     def run(self):
         rate = rospy.Rate(self.publish_rate)
         while not rospy.is_shutdown():
-            print("cmd-> ", self.vx, self.wz)
+            #print("cmd-> ", self.vx, self.wz)
 
             ackermann_msg = AckermannDriveStamped()
             ackermann_msg.header.stamp = rospy.Time.now()
@@ -89,11 +89,6 @@ class joy2ackermann:
 
         self.vx = speed
         self.wz = angle
-
-    
-
-        
-        
 
 
 if __name__ == "__main__":
