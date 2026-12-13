@@ -37,6 +37,13 @@ from std_msgs.msg import String
 from cv_bridge import CvBridge, CvBridgeError
 
 
+import os
+import time
+import csv
+import matplotlib
+matplotlib.use("Agg")  # Raspberry Pi 無 GUI 環境使用
+import matplotlib.pyplot as plt
+
 class YoloSegNode:
     def __init__(self):
         rospy.init_node("yolo_node", anonymous=False)
@@ -48,6 +55,37 @@ class YoloSegNode:
             "~inference_every_n_frames",
             1
         )
+
+        # ============================================================
+        # FPS Monitoring
+        # ============================================================
+
+        self.fps_records = []
+
+        self.start_time = time.perf_counter()
+        self.last_output_time = None
+
+        self.output_dir = rospy.get_param(
+            "~fps_output_dir",
+            "/ros_ws/src/car/logs"
+        )
+
+        os.makedirs(self.output_dir, exist_ok=True)
+
+        self.fps_image_path = os.path.join(
+            self.output_dir,
+            "yolo_fps.png"
+        )
+
+        self.fps_csv_path = os.path.join(
+            self.output_dir,
+            "yolo_fps.csv"
+        )
+
+        # 程式結束時自動輸出圖表
+        rospy.on_shutdown(self.save_fps_chart)
+
+
         # RGB
         self.image_topic = rospy.get_param(
             "~image_topic",
@@ -97,12 +135,7 @@ class YoloSegNode:
             "~dynamic_classes",
             [
                 "person",
-                "bicycle",
-                "car",
-                "motorcycle",
-                "bus",
-                "truck",
-                "dog"
+                "car"
             ]
         )
 
@@ -148,6 +181,143 @@ class YoloSegNode:
 
         return ros_msg
 
+        
+    def save_fps_chart(self):
+        if len(self.fps_records) == 0:
+            rospy.logwarn("No FPS records available.")
+            return
+
+        try:
+
+            # ====================================================
+            # 1. 整理資料
+            # ====================================================
+
+            elapsed = [
+                item["elapsed_time"]
+                for item in self.fps_records
+            ]
+
+            fps_values = [
+                item["fps"]
+                for item in self.fps_records
+            ]
+
+            processing_values = [
+                item["processing_time"]
+                for item in self.fps_records
+            ]
+
+            valid_fps = fps_values[1:] if len(fps_values) > 1 else fps_values
+
+            avg_fps = np.mean(valid_fps)
+            max_fps = np.max(valid_fps)
+            min_fps = np.min(valid_fps)
+
+            avg_processing = np.mean(processing_values)
+
+            # ====================================================
+            # 2. 輸出 CSV
+            # ====================================================
+
+            with open(
+                self.fps_csv_path,
+                "w",
+                newline=""
+            ) as file:
+
+                writer = csv.writer(file)
+
+                writer.writerow([
+                    "Elapsed Time (s)",
+                    "FPS",
+                    "Processing Time (ms)"
+                ])
+
+                for item in self.fps_records:
+
+                    writer.writerow([
+                        item["elapsed_time"],
+                        item["fps"],
+                        item["processing_time"]
+                    ])
+
+            # ====================================================
+            # 3. 繪製 FPS 圖表
+            # ====================================================
+
+            fig, ax = plt.subplots(figsize=(12, 6))
+
+            ax.plot(
+                elapsed,
+                fps_values,
+                label="YOLO Output FPS",
+                linewidth=1.5
+            )
+
+            ax.axhline(
+                avg_fps,
+                linestyle="--",
+                label="Average FPS"
+            )
+
+            ax.set_title("YOLO RGB-D Filtering FPS Performance")
+
+            ax.set_xlabel("Elapsed Time (seconds)")
+            ax.set_ylabel("FPS")
+
+            ax.grid(True, linestyle="--", alpha=0.5)
+
+            ax.legend()
+
+            # 顯示統計資料
+            stats = (
+                "Average FPS: {:.2f}\n"
+                "Maximum FPS: {:.2f}\n"
+                "Minimum FPS: {:.2f}\n"
+                "Average Processing: {:.2f} ms"
+            ).format(
+                avg_fps,
+                max_fps,
+                min_fps,
+                avg_processing
+            )
+
+            ax.text(
+                0.02,
+                0.98,
+                stats,
+                transform=ax.transAxes,
+                verticalalignment="top",
+                bbox=dict(
+                    boxstyle="round",
+                    alpha=0.8
+                )
+            )
+
+            fig.tight_layout()
+
+            fig.savefig(
+                self.fps_image_path,
+                dpi=150
+            )
+
+            plt.close(fig)
+
+            rospy.loginfo("FPS chart saved: %s", self.fps_image_path)
+            rospy.loginfo("FPS CSV saved: %s", self.fps_csv_path)
+
+            rospy.loginfo(
+                "FPS Summary | AVG: %.2f | MAX: %.2f | MIN: %.2f",
+                avg_fps,
+                max_fps,
+                min_fps
+            )
+
+        except Exception as e:
+
+            rospy.logerr("FPS chart error: %s", str(e))
+            rospy.logerr(traceback.format_exc())
     
     @torch.no_grad()
     def image_callback(self, rgb_msg, depth_msg):
@@ -161,7 +331,8 @@ class YoloSegNode:
             return
 
         self.processing = True
-
+        # 開始計時
+        frame_start_time = time.perf_counter()
         try:
             # ====================================================
             # 1. RGB / Depth 轉換
@@ -283,6 +454,44 @@ class YoloSegNode:
             out_depth_msg.header = depth_msg.header
 
             self.filtered_depth_pub.publish(out_depth_msg)
+
+            # ====================================================
+            # FPS Recording
+            # ====================================================
+
+            current_time = time.perf_counter()
+
+            # 單幀處理時間（毫秒）
+            processing_time = (
+                current_time - frame_start_time
+            ) * 1000.0
+
+            # 計算實際輸出 FPS
+            if self.last_output_time is None:
+                fps = 0.0
+            else:
+                time_interval = current_time - self.last_output_time
+
+                fps = 1.0 / time_interval if time_interval > 0 else 0.0
+
+            self.last_output_time = current_time
+
+            # 累積執行時間
+            elapsed_time = current_time - self.start_time
+
+            # 儲存紀錄
+            self.fps_records.append({
+                "elapsed_time": elapsed_time,
+                "fps": fps,
+                "processing_time": processing_time
+            })
+
+            rospy.loginfo_throttle(
+                2.0,
+                "YOLO FPS: %.2f | Processing: %.2f ms",
+                fps,
+                processing_time
+            )
 
             # ====================================================
             # 8. Debug
